@@ -1,0 +1,219 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║                     快速参考卡 - Bayesian和MLE估计函数                        ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+模型: y_{t+1} - y_t = ν + x_t + F z_{t+1}
+      x_{t+1} = φ x_t + F z_{t+1}
+      v_{t+1} = ρ v_t + (1-ρ) c
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📌 Prior参数字典
+
+prior_params = {
+    'phi_alpha': 1.0,      phi ~ Beta(1,1) [0,1]均匀
+    'phi_beta': 1.0,
+    
+    'F_sigma': 0.1,        F ~ HalfNormal(0.1)
+    
+    'nu_mu': 0.02,         ν ~ Normal(0.02, 0.01)
+    'nu_sigma': 0.01,
+    
+    'rho_alpha': 30.0,     ρ ~ Beta(30,2) [集中在0.95]
+    'rho_beta': 2.0,
+    
+    'c_mu': 0.02,          c ~ Normal(0.02, 0.01)
+    'c_sigma': 0.01,
+    
+    'x_init_mu': 0.0,      x_init ~ Normal(0, 0.5)
+    'x_init_sigma': 0.5,
+}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🔵 Bayesian估计函数 (MCMC采样)
+
+函数: fit_amf_model_bayesian()
+
+基本用法:
+    result = fit_amf_model_bayesian(y_data)
+
+完整用法:
+    result = fit_amf_model_bayesian(
+        y_data,              # pd.Series [必需]
+        ν=None,              # float或None [可选]
+        n_samples=5000,      # 每链采样数 [可选]
+        n_chains=4,          # 链数 [可选]
+        fix_x_init=False,    # 固定初始条件 [可选]
+        rho=None,            # float或None [可选]
+        c=None               # float或None [可选]
+    )
+
+返回结果访问:
+    result['ϕ']            # φ的后验中位数 (float)
+    result['F']            # F的后验中位数
+    result['ν']            # ν的后验中位数
+    result['ρ']            # ρ的后验中位数
+    result['c']            # c的后验中位数
+    result['x_init']       # x_init的后验中位数
+    
+    result['phi_hdi']      # φ的95% HDI [lower, upper]
+    result['F_hdi']        # F的95% HDI
+    result['ν_hdi']        # ν的95% HDI
+    result['rho_hdi']      # ρ的95% HDI
+    result['c_hdi']        # c的95% HDI
+    result['x_init_hdi']   # x_init的95% HDI
+    
+    result['samples']      # dict: 所有MCMC样本
+    result['mcmc']         # MCMC对象用于诊断
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟠 MLE估计函数 (优化)
+
+函数: fit_amf_model_mle()
+
+基本用法:
+    result = fit_amf_model_mle(y_data)
+
+完整用法:
+    result = fit_amf_model_mle(
+        y_data    # pd.Series [必需]
+    )
+
+返回结果访问:
+    result['ϕ']                # φ的MLE估计值 (float)
+    result['F']                # F的MLE估计值
+    result['ν']                # ν的MLE估计值
+    result['ρ']                # ρ的MLE估计值
+    result['c']                # c的MLE估计值
+    result['x_init']           # x_init的MLE估计值
+    
+    result['log_likelihood']   # 最大对数似然 (float)
+    result['success']          # 优化是否收敛 (bool)
+    result['optimizer_message']# 优化器返回信息 (str)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📋 常用代码片段
+
+# 1. 基本Bayesian估计
+result_bayes = fit_amf_model_bayesian(y_data, ν=None)
+print(f"φ = {result_bayes['ϕ']:.3f} (95% HDI: [{result_bayes['phi_hdi'][0]:.3f}, {result_bayes['phi_hdi'][1]:.3f}])")
+
+# 2. 基本MLE估计
+result_mle = fit_amf_model_mle(y_data)
+print(f"φ = {result_mle['ϕ']:.3f}")
+
+# 3. 固定部分参数的Bayesian估计
+result = fit_amf_model_bayesian(y_data, ν=0.02, rho=0.95, c=0.02)
+
+# 4. 提取所有后验样本进行自定义分析
+phi_samples = result_bayes['samples']['phi']
+print(f"φ的后验均值: {np.mean(phi_samples):.3f}")
+print(f"φ的后验标准差: {np.std(phi_samples):.3f}")
+
+# 5. 比较Bayesian和MLE
+df_comparison = pd.DataFrame({
+    'Bayesian': {k: result_bayes[k] for k in ['ϕ', 'F', 'ν', 'ρ', 'c']},
+    'MLE': {k: result_mle[k] for k in ['ϕ', 'F', 'ν', 'ρ', 'c']}
+})
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📊 参数约束
+
+Bayesian先验:
+  φ:    0 < φ < 1        (Beta分布自动满足)
+  F:    F > 0             (HalfNormal自动满足)
+  ν:    ℝ                 (Normal无约束)
+  ρ:    0 < ρ < 1        (Beta分布自动满足)
+  c:    ℝ                 (Normal无约束)
+
+MLE约束:
+  φ:    0.1 < φ < 0.99   (人为设定)
+  F:    F > 0             (指数变换保证)
+  ν:    ℝ                 (无约束)
+  ρ:    0.1 < ρ < 0.99   (人为设定)
+  c:    ℝ                 (无约束)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+⚙️ 计算性能
+
+MCMC采样 (默认参数):
+  • 5000预热 + 5000采样 × 4链 = 20,000次迭代
+  • 耗时: ~1-5分钟 (取决于样本量T)
+  • CPU使用: 4核并行
+
+MLE优化:
+  • L-BFGS-B算法
+  • 耗时: 秒级 (1-10秒)
+  • 收敛性: 通常很好
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🎯 选择Bayesian还是MLE?
+
+选择Bayesian当:
+  ✓ 样本量较小 (<100)
+  ✓ 想要完整后验分布
+  ✓ 需要不确定性量化
+  ✓ 可用计算时间较长
+  ✓ 想融入先验知识
+
+选择MLE当:
+  ✓ 样本量较大
+  ✓ 需要快速结果
+  ✓ 计算资源受限
+  ✓ 只需点估计
+  ✓ 对先验不确定
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📚 诊断检查
+
+Bayesian诊断:
+  # 检查收敛性 (R-hat < 1.01为好)
+  summary = az.summary(result_bayes['mcmc'])
+  print(summary)
+  
+  # 可视化后验
+  az.plot_posterior(result_bayes['mcmc'])
+  plt.show()
+
+MLE诊断:
+  # 检查优化成功
+  if result_mle['success']:
+      print("✓ 优化收敛")
+  else:
+      print(f"✗ 优化未收敛: {result_mle['optimizer_message']}")
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🔗 文件位置
+
+Notebook中:
+  • Cell #VSC-b3fe6161: prior_params + fit_amf_model_bayesian()
+  • Cell #VSC-358d8380: fit_amf_model_mle()
+
+独立文件:
+  • bayesian_mle_estimation.py (完整实现)
+  • COMPLETE_ESTIMATION_CODE.py (代码块集合)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📞 获取帮助
+
+Python内置帮助:
+  help(fit_amf_model_bayesian)
+  help(fit_amf_model_mle)
+
+查看Prior配置:
+  import pprint
+  pprint.pprint(prior_params)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✅ 完成！所有函数已准备好使用。
+
